@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#08080f;color:#e4e4f0;font-family:system-ui,sans-serif;padding:1.5rem 1rem 3rem}
+h1{font-size:1.6rem;font-weight:700;color:#6ee7b7;margin-bottom:.5rem}
+p.desc{color:#64647a;font-size:.85rem;margin-bottom:.75rem}
+.formula{display:inline-block;background:#161627;border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:6px 12px;font-family:monospace;font-size:.76rem;color:#6ee7b7;margin-bottom:1.25rem}
+.card{background:#0f0f1c;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:1.1rem;margin-bottom:1rem}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:.75rem}
+.row:last-child{margin-bottom:0}
+.row label{font-size:.82rem;color:#64647a;min-width:140px}
+input[type=range]{flex:1;min-width:80px;height:4px;-webkit-appearance:none;appearance:none;background:#161627;border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#6ee7b7;border:3px solid #08080f;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6ee7b7;border:2px solid #08080f;cursor:pointer}
+.niw{display:flex;align-items:center;gap:4px;background:#161627;border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:5px 9px;font-family:monospace;font-size:.85rem;color:#6ee7b7;white-space:nowrap}
+.niw em{color:#64647a;font-style:normal;font-size:.8rem}
+input[type=number]{background:transparent;border:none;outline:none;font-family:monospace;font-size:.85rem;color:#6ee7b7;text-align:right;-moz-appearance:textfield;width:80px}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+hr{border:none;border-top:1px solid rgba(255,255,255,.07);margin:.75rem 0}
+.tgt{font-size:.78rem;color:#64647a;margin-top:.4rem}
+.tgt span{color:#6ee7b7;font-family:monospace}
+.clabel{font-size:.82rem;color:#64647a;margin-bottom:.5rem}
+.cgrid{display:flex;flex-wrap:wrap;gap:7px}
+.cb{padding:6px 11px;border-radius:9px;cursor:pointer;border:1.5px solid;background:#161627;font-size:.8rem;font-weight:600;transition:opacity .15s}
+.cb.off{opacity:.3}
+
+/* bar chart */
+.chart{margin-top:.5rem}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.bar-label{font-size:.72rem;color:#64647a;width:36px;text-align:right;flex-shrink:0}
+.bar-track{flex:1;background:#161627;border-radius:3px;height:14px;position:relative;overflow:visible}
+.bar-fill{height:100%;border-radius:3px;transition:width .25s}
+.bar-val{font-size:.7rem;font-family:monospace;margin-left:6px;white-space:nowrap;flex-shrink:0;width:60px}
+.target-line{position:absolute;top:-3px;bottom:-3px;width:2px;background:#f87171;border-radius:1px}
+
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:7px;margin-top:.9rem}
+.rc{background:#0f0f1c;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:.75rem;border-top-width:2.5px}
+.rc-l{font-size:.7rem;color:#64647a;margin-bottom:3px}
+.rc-v{font-family:monospace;font-size:1rem;font-weight:600;line-height:1.1}
+.rc-s{font-size:.67rem;color:#64647a;margin-top:2px}
+.footer{margin-top:1.25rem;font-size:.7rem;color:#64647a;line-height:1.65}
+</style>
+</head>
+<body>
+<h1>Financial freedom calculator</h1>
+<p class="desc">How long until your portfolio covers your life?</p>
+<div class="formula">freedom number = monthly spending × 300</div>
+
+<div class="card">
+  <div class="row">
+    <label>Starting portfolio</label>
+    <div class="niw"><em>€</em><input type="number" id="pv" min="0" step="500" value="10500"></div>
+  </div>
+  <hr>
+  <div class="row">
+    <label>Annual return</label>
+    <input type="range" id="rr" min="1" max="1000" step="0.5" value="7">
+    <div class="niw"><input type="number" id="rn" min="1" max="1000" step="0.5" value="7" style="width:50px"><em>%</em></div>
+  </div>
+  <hr>
+  <div class="row">
+    <label>Monthly lifestyle</label>
+    <input type="range" id="sr" min="1" max="100000" step="100" value="2000">
+    <div class="niw"><em>€</em><input type="number" id="sn" min="1" max="100000" step="100" value="2000" style="width:75px"><em>/mo</em></div>
+  </div>
+  <div class="tgt">Freedom target: <span id="tgt">€600K</span></div>
+  <hr>
+  <div class="clabel">Monthly contributions — tap to toggle</div>
+  <div class="cgrid" id="cgrid"></div>
+</div>
+
+<div class="card">
+  <div id="chart"></div>
+</div>
+
+<div class="results" id="results"></div>
+<p class="footer" id="foot"></p>
+
+<script>
+var YMAX=300;
+var SC=[
+  {p:100,  l:'€100/mo', c:'#6b7280'},
+  {p:300,  l:'€300/mo', c:'#34d399'},
+  {p:500,  l:'€500/mo', c:'#60a5fa'},
+  {p:1000, l:'€1K/mo',  c:'#fbbf24'},
+  {p:2000, l:'€2K/mo',  c:'#a78bfa'},
+  {p:3000, l:'€3K/mo',  c:'#fb923c'},
+  {p:5000, l:'€5K/mo',  c:'#e879f9'},
+  {p:10000,l:'€10K/mo', c:'#38bdf8'},
+];
+var active = SC.map(function(){ return true; });
+
+function fv(pv, rm, pmt, y) {
+  var n = y*12, g = Math.pow(1+rm, n);
+  return rm===0 ? pv+pmt*n : Math.round(pv*g + pmt*(g-1)/rm);
+}
+function fmt(v) {
+  if(v>=1e9) return '€'+(v/1e9).toFixed(1)+'B';
+  if(v>=1e6) return '€'+(v/1e6).toFixed(2)+'M';
+  return '€'+Math.round(v/1000)+'K';
+}
+function crossExact(pv, rm, pmt, t) {
+  for(var y=0; y<=YMAX; y++) if(fv(pv,rm,pmt,y)>=t) return y;
+  return null;
+}
+
+// Contribution buttons
+var cgrid = document.getElementById('cgrid');
+SC.forEach(function(s, i) {
+  var b = document.createElement('button');
+  b.className = 'cb';
+  b.style.borderColor = s.c;
+  b.style.color = s.c;
+  b.textContent = s.l;
+  b.onclick = function() {
+    active[i] = !active[i];
+    b.classList.toggle('off', !active[i]);
+    draw();
+  };
+  cgrid.appendChild(b);
+});
+
+function getInputs() {
+  var pv   = Math.max(0, parseFloat(document.getElementById('pv').value) || 0);
+  var rate = Math.min(1000, Math.max(1, parseFloat(document.getElementById('rn').value) || 7));
+  var sp   = Math.max(1, parseInt(document.getElementById('sn').value) || 1);
+  return { pv:pv, rate:rate, rm:rate/100/12, sp:sp };
+}
+
+function draw() {
+  var inp = getInputs(), pv=inp.pv, rate=inp.rate, rm=inp.rm, sp=inp.sp;
+  var t = sp * 300;
+
+  document.getElementById('rr').value = rate;
+  document.getElementById('rn').value = rate;
+  document.getElementById('sr').value = Math.min(sp, 100000);
+  document.getElementById('sn').value = sp;
+  document.getElementById('tgt').textContent = fmt(t);
+
+  // Compute portfolio at year 30 per series
+  var vals = SC.map(function(s) { return fv(pv, rm, s.p, 30); });
+  var maxVal = t;
+  for(var i=0;i<vals.length;i++) if(active[i] && vals[i]>maxVal) maxVal=vals[i];
+  if(maxVal===0) maxVal=1;
+
+  // Bar chart
+  var chartHtml = '';
+  for(var i=0;i<SC.length;i++) {
+    if(!active[i]) continue;
+    var pct = Math.min(vals[i]/maxVal*100, 100);
+    var tpct = Math.min(t/maxVal*100, 100);
+    chartHtml += '<div class="bar-row">' +
+      '<div class="bar-label" style="color:'+SC[i].c+'">'+SC[i].l.replace('/mo','')+'</div>' +
+      '<div class="bar-track">' +
+        '<div class="bar-fill" style="width:'+pct+'%;background:'+SC[i].c+'"></div>' +
+        '<div class="target-line" style="left:'+tpct+'%"></div>' +
+      '</div>' +
+      '<div class="bar-val" style="color:'+SC[i].c+'">'+fmt(vals[i])+'</div>' +
+    '</div>';
+  }
+  document.getElementById('chart').innerHTML =
+    '<div style="font-size:.75rem;color:#64647a;margin-bottom:8px">Portfolio value at Year 30 &nbsp;|&nbsp; <span style="color:#f87171">┃</span> = freedom target</div>' +
+    chartHtml;
+
+  // Result cards
+  var html = '', hasNever = false;
+  for(var i=0;i<SC.length;i++) {
+    if(!active[i]) continue;
+    var ey = crossExact(pv, rm, SC[i].p, t);
+    var label, sub;
+    if(ey !== null) {
+      label = 'Year ' + ey;
+      sub = ey <= 30 ? 'freedom reached' : 'beyond 30yr chart';
+    } else {
+      hasNever = true; label = 'Never*'; sub = 'return too low';
+    }
+    html += '<div class="rc" style="border-top-color:'+SC[i].c+'">' +
+      '<div class="rc-l">'+SC[i].l+'</div>' +
+      '<div class="rc-v" style="color:'+SC[i].c+'">'+label+'</div>' +
+      '<div class="rc-s">'+sub+'</div>' +
+    '</div>';
+  }
+  document.getElementById('results').innerHTML = html;
+  document.getElementById('foot').textContent =
+    'Assumes '+rate+'% real annual return. Starting portfolio €'+pv.toLocaleString()+'. ' +
+    'FV = PV·(1+r)ⁿ + PMT·[(1+r)ⁿ−1]/r.' +
+    (hasNever ? ' *Never = cannot reach target within 300 years.' : '') +
+    ' Not financial advice.';
+}
+
+document.getElementById('rr').oninput = function(e){ document.getElementById('rn').value=e.target.value; draw(); };
+document.getElementById('rn').oninput = function(e){ document.getElementById('rr').value=e.target.value; draw(); };
+document.getElementById('sr').oninput = function(e){ document.getElementById('sn').value=e.target.value; draw(); };
+document.getElementById('sn').oninput = function(e){ document.getElementById('sr').value=Math.min(e.target.value,100000); draw(); };
+document.getElementById('pv').oninput = draw;
+
+draw();
+</script>
+</body>
+</html>
